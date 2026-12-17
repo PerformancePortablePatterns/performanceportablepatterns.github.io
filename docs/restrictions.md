@@ -346,8 +346,32 @@ This restricts the design of software to not rely on features like RAII for outp
 If reference counting of allocations (like in `std::shared_ptr`) is required, it needs to be disabled when such an object is passed as a kernel argument.
 An implementation of this is used in e.g. [`Kokkos::View`](https://kokkos.org/kokkos-core-wiki/API/core/view/view.html)
 
-## Parallel execution in arbitrary sequence
+## Parallel execution order is not guaranteed
 
-**coming soon**
+In performance-portable parallel code, you generally cannot assume that work items will execute in a particular order. Multiple work items may also execute concurrently.
+This is familiar from multithreaded CPU programming: enforcing an order can require synchronization and limit parallelism.
+
+Consider this sequential `for` loop.
+```c++
+{
+const int N = 10;
+int data[N];
+
+data[0] = 0;
+data[1] = 1;
+
+// compute Fibonacci sequence up to N
+for (int i=2;i<N;++i)
+{
+    data[i] = data[i-2] + data[i-1];
+}
+}
+```
+
+This algorithm relies on the order or execution in the `for` loop, as `data[i]` depends on `data[i-2]` and `data[i-1]` being processed and written to memory previously.
+On accelerators that execute the loop in arbitrary sequence in parallel (e.g. via `parallel_for`), this algorithm contains race conditions and is therefore undefined behavior.
+
+As many other important parallel execution patterns like `reduce` and `scan` are implemented via parallel `for` constructs, this requirement applies to many areas of parallel code.
+Althogh some accelerators can guarantee order of execution, software that strives to be performance portable must avoid relying on execution order in its algorithms.
 
 [^1]: Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides, Design Patterns: Elements of Reusable Object-Oriented Software. Addison-Wesley Professional, 1994
