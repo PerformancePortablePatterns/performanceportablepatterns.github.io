@@ -105,7 +105,76 @@ The compiler may reuse the storage occupied by `local_array` after its last use.
 
 ## Dynamic Polymorphism
 
-**coming soon**
+Polymorphism describes multiple types supporting the same interface. In most languages there is two variations of this, dynamic and static polymorphism.
+Dynamic in that context means, it is decided at runtime what a call to an interface does while static means it is predetermined at program translation time.
+
+As static polymorphism can be resolved while translating the code to machine instructions, it can be fully resolved at this stage and thus is generally supported by heterogeneous toolchains.
+Therefore, it usually can be used without problems on accelerators. But in order to resolve the polymorphism at translation time, the toolchain has to know all the information it needs to resolve the polymorphism.
+This introduces restrictions on software design and converting a code that relies on dynamic to static polymorphism is completed and extensive and can severely disrupt existing user-facing interfaces.
+
+Dynamic polymorphism provides more flexibility as the full information about which type of object something is is only required to be known at runtime.
+This makes it a prime functionality for separating components of a library and reduce coupling inside codebases.
+One of the main reason for why most of the software design patterns that see widespread use, like the ones in the Gang of Four Book [^1], do not work on accelerators is that the patterns rely on dynamic polymorphism which is not supported on many accelerators.
+
+Dynamic polymorphism is often closely linked to inheritance. It allows to refer to an object of the derived type from a pointer or reference of the base type.
+The interface that is defined as overwritable by the base class can or must be overwritten by the derived type.
+But in order to understand dynamic polymorphism is problematic on many accelerators, we need to look at what happens under the hood:
+
+Lets keep it simple and say we have only a `Base` and a `Derived` class and only one interface `print`.
+
+```cpp
+struct Base
+{
+    virtual void print()
+    {
+        printf("I am a Base\n");
+    }
+};
+
+struct Derived: public Base
+{
+    void print() override
+    {
+        printf("I am a Derived\n");
+    }
+};
+```
+
+To use dynamic polymorphism, we create an object of type `Derived`. Now we are able to point to it via a pointer to a `Base` type and if we call `print` via this pointer that was overloaded in `Derived`, the code defined in `Derived` will be executed.
+
+```cpp
+{
+void print_from_pointer(Base* b)
+{
+    b->print();
+}
+
+int main()
+{
+    Derived d;
+    print_from_pointer(&d);
+}
+}
+```
+
+It is easy to see how this allows to keep different sections of a software loosely coupled and extensible by only relying on interfaces that are guaranteed to be available via inheritance.
+But how does the program know what to do? We can easily imagine a situation where we take some user input and create different derived types based on that input. There is no way the user input can be known when the program is translated from source code to machine code.
+
+But what appears to be magic looks more like housekeeping when one takes a closer look:
+While translating the commpiler does some rather profane things behind the scenes that make this "magic" happen.
+
+ - It defines a table (called vtable) with function pointers to all the overwritable interface functions for each class that is used in dynamic polymorphism and puts it somewhere it knows within the machine code.
+ - It also adds an invisible member to the definition of every such class. A pointer (called vpointer) that can be pointed to the respective table.
+ - When a polymorphic object is created, the compiler points the vpointer to the respective table for the class.
+ - Therefore, if such an object is addressed via a pointer to a `Base` type, a simple lookup reveals the correct function to call.
+
+Now here is where the problems start in the context of accelerators.
+Some accelerators might not be able to follow a pointer that points to a table somewhere in the machine code due to not having access to read this memory.
+But even if they have access, the function pointers in the vtable are pointing to functions compiled for the host processor, not to instructions the accelerator can understand.
+
+Some accelerator toolchains allow to create vtable and vpointers that are usable from the accelerator. But this generally requires constructing objects on the accelerator.
+Nevertheless, support for this is varying greatly between toolchains and vendors and thus not considered portable.
+Furthermore, this just shifts the problem: Unless there are individual vtables and vpointers for every architecture, dynamic polymorphism is limited to the architecture the table was created for during translation.
 
 ## Conditionals
 
@@ -231,3 +300,5 @@ This can help maintain consistent behavior across architectures with shared and 
 ## Parallel execution in arbitrary sequence
 
 **coming soon**
+
+[^1]: Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides, Design Patterns: Elements of Reusable Object-Oriented Software. Addison-Wesley Professional, 1994
