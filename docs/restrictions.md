@@ -372,6 +372,6 @@ This algorithm relies on the order or execution in the `for` loop, as `data[i]` 
 On accelerators that execute the loop in arbitrary sequence in parallel (e.g. via `parallel_for`), this algorithm contains race conditions and is therefore undefined behavior.
 
 As many other important parallel execution patterns like `reduce` and `scan` are implemented via parallel `for` constructs, this requirement applies to many areas of parallel code.
-Althogh some accelerators can guarantee order of execution, software that strives to be performance portable must avoid relying on execution order in its algorithms.
+Although, some accelerators can guarantee order of execution, software that strives to be performance portable must avoid relying on execution order in its algorithms.
 
 [^1]: Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides, Design Patterns: Elements of Reusable Object-Oriented Software. Addison-Wesley Professional, 1994
