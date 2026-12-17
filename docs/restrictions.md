@@ -121,6 +121,7 @@ The interface that is defined as overwritable by the base class can or must be o
 But in order to understand dynamic polymorphism is problematic on many accelerators, we need to look at what happens under the hood:
 
 Lets keep it simple and say we have only a `Base` and a `Derived` class and only one interface `print`.
+
 ```cpp
 struct Base
 {
@@ -140,6 +141,7 @@ struct Derived: public Base
 ```
 
 To use dynamic polymorphism, we create an object of type `Derived`. Now we are able to point to it via a pointer to a `Base` type and if we call `print` via this pointer that was overloaded in `Derived`, the code defined in `Derived` will be executed.
+
 ```cpp
 {
 void print_from_pointer(Base* b)
@@ -153,10 +155,12 @@ int main()
     print_from_pointer(&d);
 }
 }
-It is easy to see how this allows to keep differnt sections of a software loosely coupled and extensible by only relying on interfaces that are guaranteed to be available via inheritance.
+```
+
+It is easy to see how this allows to keep different sections of a software loosely coupled and extensible by only relying on interfaces that are guaranteed to be available via inheritance.
 But how does the program know what to do? We can easily imagine a situation where we take some user input and create different derived types based on that input. There is no way the user input can be known when the program is translated from source code to machine code.
 
-But what appears ot be magic looks more like housekeeping when one takes a closer look:
+But what appears to be magic looks more like housekeeping when one takes a closer look:
 While translating the commpiler does some rather profane things behind the scenes that make this "magic" happen.
 
  - It defines a table (called vtable) with function pointers to all the overwritable interface functions for each class that is used in dynamic polymorphism and puts it somewhere it knows within the machine code.
