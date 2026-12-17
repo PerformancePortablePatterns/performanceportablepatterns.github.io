@@ -294,8 +294,57 @@ It also makes it possible to specify whether a `copy` operation always transfers
 This can help maintain consistent behavior across architectures with shared and non-shared memory.
 
 ## Reference semantics
+A type has reference-like semantics when copying it does not copy the data it refers to. A pointer is a simple example: copying the pointer copies its address, not the object it points to. The pointer itself is still passed by value.
 
-**coming soon**
+To understand how reference-like arguments can be used to return results from kernels, it helps to consider how kernels are commonly launched.
+
+In programming models that use separate host and accelerator memory, kernel arguments are typically copied to the accelerator as part of the launch. Changes to an argument stored in that copied parameter data are not automatically copied back to the host when the kernel finishes. To preserve results, a kernel usually writes them to memory that remains valid after the kernel completes.
+
+A pointer can be used to pass the address of such memory to a kernel. The pointer value is copied as an argument, while the data it points to remains in the accelerator allocation:
+
+```cpp
+void kernel(int* data)
+{
+    int index = /* index calculation */;
+    data[index] = /* computation result */;
+}
+
+int main()
+{
+    const unsigned N = 10;
+
+    int* acc_data = nullptr;
+    allocate_accelerator_memory(&acc_data, N);
+
+    // Launch the kernel using the programming model's launch mechanism.
+    launch_kernel(kernel, acc_data);
+
+    // Wait for the accelerator to finish before using the result.
+    wait_for_accelerator();
+
+    // ... do something with the result
+
+    free_accelerator_memory(acc_data);
+}
+```
+In the example the pointer must refer to memory the accelerator can access, and that allocation must remain alive until the kernel has finished writing to it.
+
+What if we want to use some more refined type with reference semantics than a pointer in order to benefit from guarantees of object oriented programming such as [RAII](https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization)? Why not just use standardized smart pointers like `std::shared_ptr` in `c++`?
+
+Kernel arguments are often copied as part of a launch, but the details depend on the programming model. In particular, a programming model may not run a normal C++ destructor for each device-side copy of an argument.
+Therefore, portable code must not rely on such a destructor running.
+
+The method of launching kernels on accelerators also introduces an important caveat.
+The arguments will not be destroyed via a destructor call but its underlying memory is simply returned.
+Therefore, it is imperative that simply releasing the memory of the kernel arguments is the valid way of destroying the arguments.
+But `std::shard_ptr` keeps a count of the number of references for the allocation it points to.
+Consequently, just releasing the memory a `std::shared_pointer` was constructed in is invalid. It skips the destructor and thus the count of references is not decreased accordingly.
+In `c++` a type that can be destroyed by simply releasing the memory is called [trivially destructible](https://en.cppreference.com/cpp/language/destructor#Trivial_destructor).
+
+Thus, in performance portable programming arguments with reference semantics are required to store the output of computations to persistent memory from within the kernel.
+This restricts the design of software to not rely on features like RAII for output arguments to kernels.
+If reference counting of allocations (like in `std::shared_ptr`) is required, it needs to be disabled when such an object is passed as a kernel argument.
+An implementation of this is used in e.g. [`Kokkos::View`](https://kokkos.org/kokkos-core-wiki/API/core/view/view.html)
 
 ## Parallel execution in arbitrary sequence
 
