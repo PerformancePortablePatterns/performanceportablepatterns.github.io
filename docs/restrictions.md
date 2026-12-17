@@ -109,7 +109,34 @@ The compiler may reuse the storage occupied by `local_array` after its last use.
 
 ## Conditionals
 
-**coming soon**
+Conditionals include control statements such as `if` statements and conditional expressions such as the ternary operator. Both let a program choose between alternatives. The difference is mostly syntactic: an if statement controls which statements execute, while a conditional expression selects a value. Either form may result in branching in the generated code.
+
+Conditionals are used throughout software to determine what it does in response to values, inputs, signals, and other data. Their performance depends in part on the processor and on how the work is distributed across its execution units.
+
+On CPUs, branches are commonly handled with mechanisms such as branch prediction and speculative execution. Many accelerators, however, execute groups of threads in a SIMT style: threads in a group execute the same instruction on different data. When threads in a group take different branches, the accelerator may need to execute each path separately, with only the threads taking that path active. This is called branch divergence.
+
+Consider a simple example with an `if-else` condition:
+```cpp
+void kernel(unsigned index)
+{
+    if (index > 10)
+        // compute formula A
+    else
+        // compute formula B
+}
+```
+Suppose an accelerator executes this code with a group of 32 threads, where each thread has an unique $index \in \{0,1,2,...,31\}$. Threads with an index greater than 10 take one path; the rest take the other.
+The group may execute both paths sequentially, with only some threads inactive during each path. The exact behavior depends on the accelerator and compiler.
+
+Branch divergence can reduce performance on hardware that executes threads in groups, especially when the paths do substantial work that differs.
+Nevertheless, it does not make the code nonportable and avoiding divergence is not always faster.
+Refactoring a conditional can, for example, increase the number of memory accesses or make accesses less coalesced. Depending on the kernel’s balance of computation and memory traffic, that cost may outweigh any benefit from reducing divergence.
+
+Measure performance on the target architectures before refactoring. The best choice depends on the workload, compiler, and hardware.
+Unfortunately this implies that finding a portable solution with good performance across a wide range of accelerators and compilers is a challenging task.
+
+Furthermore, on architectures without forward progress guarantee, conditionals that need synchronization between the branches can result in deadlocks.
+As branch divergence can introduce problems with respect to forward progress guarantee, conditionals are considered as restricted in the context of this website (instead of a mere performance issue).
 
 ## Memory Accessibility
 
