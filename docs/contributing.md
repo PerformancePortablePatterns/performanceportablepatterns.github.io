@@ -17,3 +17,8 @@ There is no established process yet (and maybe never will), this will be made up
 
 In the interest of fostering an open and welcoming environment, we all pledge to making participation in the project and community a harassment-free experience for everyone, regardless of age, body size, disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, religion, or sexual identity and orientation.
 We are respectful and show empathy towards each other at all times.
+
+## CI
+
+All patterns are tested on CPUs via Github runners. The configuration can be found in the [`.github` folder](https://github.com/PerformancePortablePatterns/performanceportablepatterns.github.io/blob/main/.github/workflows/pattern_ci_on_cpu.yml)
+Additionally, they are tested on various GPUs on the Frank cluster at the University of Oregon. The corresponding configuration can be found in the [`.gitlab` folder](https://github.com/PerformancePortablePatterns/performanceportablepatterns.github.io/blob/main/.gitlab/frank-gitlab-ci.yml)
