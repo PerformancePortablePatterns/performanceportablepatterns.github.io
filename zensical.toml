@@ -48,8 +48,9 @@ This work uses resources on the Frank cluster at the University of Oregon for ru
 # Read more: https://zensical.org/docs/setup/navigation/
 nav = [
   { "Introduction" = "index.md" },
-  { "Why design patterns?" = "why_patterns.md" },
+  { "Think portable - A mental model" = "model.md" },
   { "Restrictions in heterogeneous computing" = "restrictions.md" },
+  { "Why design patterns?" = "why_patterns.md" },
   { "How the patterns are presented" = "presentation.md" },
   { "Contributing" = "contributing.md" },
   { "Patterns" = [
