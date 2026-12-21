@@ -42,6 +42,10 @@ If a certain instruction in your program requires previous operations that poten
 A failure to synchronize does not necessarily lead to a program crash. If you are lucky the asynchronous operation finished in time.
 Nevertheless, your program is still semantically incorrect and you must synchronize based on dependency of resources and **not** based on the runtime of workloads on a specific accelerator.
 
+
+The same applies to inter-thread synchronization. There is no guarantee on threads executing instructions in a kernel in lock-step and thus synchronization requirements must be explicitly specified by the programmer via barriers.
+
+
 ## Forward progress guarantee
 
 On architectures that use multiple threads that execute in lock-step, all threads that are controlled by a single control unit execute the same instruction.
