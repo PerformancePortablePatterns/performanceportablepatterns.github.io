@@ -10,6 +10,38 @@ The most common set of restrictions are listed in this section.
 Nevertheless, not all restrictions are in place in all hardware.
 Therefore, for an application to be truly performance portable, it has to respect the superset of the restrictions all targeted heterogeneous hardware imposes.
 
+## Asynchronizity
+
+Most current accelerators work asynchronously. That means, that it is not guaranteed that the call that dispatches work to an accelerator will only return after the accelerator is finished.
+
+Therefore, you as the programmer have to ensure that you synchornize the accelerator with the control flow in the correct places.
+Consider this simple example:
+```c++
+void square(int* data,index)
+{
+    data[index] = data[idex]*data[index]
+}
+
+int main()
+{
+    const int N=10^9;
+    int* data_acc;
+    allocate_accelerator_memory(&acc_data, N); // Allocate in memory the accelerator can access
+
+    launch_square_on_accelerator(&acc_data,N); // Launch asynchronously
+
+    deallocate_accelerator_memory(acc_data);
+}
+```
+
+As the `launch_square_on_accelerator` is asynchronous, this function potentially returns before the work is actually done.
+This can lead to the deallocation of memory while the accelerator is still reading and writing.
+If a certain instruction in your program requires previous operations that potentially use the same resources to be finished, you as the programmer have to explicitly tell the program to synchronize.
+
+
+A failure to synchronize does not necessarily lead to a program crash. If you are lucky the asynchronous operation finished in time.
+Nevertheless, your program is still semantically incorrect and you must synchronize based on dependency of resources and **not** based on the runtime of workloads on a specific accelerator.
+
 ## Forward progress guarantee
 
 On architectures that use multiple threads that execute in lock-step, all threads that are controlled by a single control unit execute the same instruction.
@@ -54,16 +86,16 @@ Consider this pseudocode example:
 ```cpp
 void kernel(unsigned N)
 {
-    int* gpu_data = nullptr;
-    allocate_device_memory(&gpu_data, N); // Device-side allocation may not be supported.
+    int* acc_data = nullptr;
+    allocate_accelerator_memory(&acc_data, N); // Device-side allocation may not be supported.
 }
 
 int main()
 {
     const unsigned N = 10;
 
-    int* cpu_data = nullptr;
-    allocate_host_memory(&cpu_data, N); // Host-side allocation is generally available.
+    int* host_data = nullptr;
+    allocate_host_memory(&host_data, N); // Host-side allocation is generally available.
 
     // Launch the kernel on the GPU.
     kernel(N);
