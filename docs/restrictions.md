@@ -392,7 +392,7 @@ Although, some accelerators can guarantee order of execution, software that stri
 
 ## Restrictions with respect to performance
 If an algorithm violats any of the restrictions in this section, the resulting program is still correct, but the impact on performance can be detrimental.
-This can go so far as in the algorithm takeing longer on an accelerator than on a single thread executing a serial algorithm.
+This can go so far as in the algorithm taking longer on an accelerator than on a single thread executing a serial algorithm.
 In the context of performance portability that means the algorighm can not be ported trivially (without modification to the algorithm) to another accelerator and give reasonable performance.
 
 Although, it might sound like violating restrictions in this sections is ok, this should be done deliberately and informed by performance measurements.
