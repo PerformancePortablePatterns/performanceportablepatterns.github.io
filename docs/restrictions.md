@@ -47,7 +47,7 @@ int main()
 
 As the `launch_square_on_accelerator` is asynchronous, this function potentially returns before the work is actually done.
 This can lead to the deallocation of memory while the accelerator is still reading and writing.
-If a certain instruction in your program requires previous operations that potentially use the same resources to be finished, you as the programmer have to explicitly tell the program to synchronize.
+If a certain instruction in your program requires previous operations that potentially use the same resources to be finished, you as the programmer have to **explicitly tell the program to synchronize**.
 
 
 A failure to synchronize does not necessarily lead to a program crash. If you are lucky the asynchronous operation finished in time.
@@ -117,7 +117,7 @@ int main()
 }
 ```
 
-The allocation inside `kernel` is not portable to accelerators that do not support dynamic allocation from device code. The allocation functions and kernel-launch syntax here are illustrative; actual APIs vary by programming model.
+The allocation inside `kernel` is not portable to accelerators that do **not support dynamic allocation from device code**. The allocation functions and kernel-launch syntax here are illustrative; actual APIs vary by programming model.
 
 By contrast, kernels commonly support local variables and fixed-size local arrays:
 
@@ -165,6 +165,7 @@ One of the main reason for why most of the software design patterns that see wid
 
 Dynamic polymorphism is often closely linked to inheritance. It allows to refer to an object of the derived type from a pointer or reference of the base type.
 The interface that is defined as overwritable by the base class can or must be overwritten by the derived type.
+Nevertheless, dynamic polymorhphism is not supported by most toolchains and vendors and thus is **not considered portable**.
 But in order to understand dynamic polymorphism is problematic on many accelerators, we need to look at what happens under the hood:
 
 Lets keep it simple and say we have only a `Base` and a `Derived` class and only one interface `print`.
@@ -221,7 +222,7 @@ But even if they have access, the function pointers in the vtable are pointing t
 
 Some accelerator toolchains allow to create vtable and vpointers that are usable from the accelerator. But this generally requires constructing objects on the accelerator.
 Nevertheless, support for this is varying greatly between toolchains and vendors and thus not considered portable.
-Furthermore, this just shifts the problem: Unless there are individual vtables and vpointers for every architecture, dynamic polymorphism is limited to the architecture the table was created for during translation.
+Furthermore, this just shifts the problem: Unless there are individual vtables and vpointers for every architecture, dynamic polymorphism is limited to the architecture the vtable was created for during translation.
 
 ### Memory Accessibility
 
@@ -312,7 +313,7 @@ This can help maintain consistent behavior across architectures with shared and 
 ### Reference semantics
 A type has reference-like semantics when copying it does not copy the data it refers to. A pointer is a simple example: copying the pointer copies its address, not the object it points to. The pointer itself is still passed by value.
 
-To understand how reference-like arguments can be used to return results from kernels, it helps to consider how kernels are commonly launched.
+To understand how **reference-like arguments can be used to return results from kernels**, it helps to consider how kernels are commonly launched.
 
 In programming models that use separate host and accelerator memory, kernel arguments are typically copied to the accelerator as part of the launch. Changes to an argument stored in that copied parameter data are not automatically copied back to the host when the kernel finishes. To preserve results, a kernel usually writes them to memory that remains valid after the kernel completes.
 
@@ -385,7 +386,7 @@ for (int i=2;i<N;++i)
 ```
 
 This algorithm relies on the order or execution in the `for` loop, as `data[i]` depends on `data[i-2]` and `data[i-1]` being processed and written to memory previously.
-On accelerators that execute the loop in arbitrary sequence in parallel (e.g. via `parallel_for`), this algorithm contains race conditions and is therefore undefined behavior.
+On accelerators that **execute the loop in arbitrary sequence in parallel** (e.g. via `parallel_for`), this algorithm contains race conditions and is therefore undefined behavior.
 
 As many other important parallel execution patterns like `reduce` and `scan` are implemented via parallel `for` constructs, this requirement applies to many areas of parallel code.
 Although, some accelerators can guarantee order of execution, software that strives to be performance portable must avoid relying on execution order in its algorithms.
@@ -420,7 +421,7 @@ Suppose an accelerator executes this code with a group of 32 threads, where each
 The group may execute both paths sequentially, with only some threads inactive during each path. The exact behavior depends on the accelerator and compiler.
 
 Branch divergence can reduce performance on hardware that executes threads in groups, especially when the paths do substantial work that differs.
-Nevertheless, it does not make the code nonportable and avoiding divergence is not always faster.
+Nevertheless, it does not make the code nonportable and **avoiding divergence is not always faster**.
 Refactoring a conditional can, for example, increase the number of memory accesses or make accesses less coalesced. Depending on the kernel’s balance of computation and memory traffic, that cost may outweigh any benefit from reducing divergence.
 
 Measure performance on the target architectures before refactoring. The best choice depends on the workload, compiler, and hardware.
