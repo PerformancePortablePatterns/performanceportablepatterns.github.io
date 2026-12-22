@@ -12,7 +12,7 @@ Therefore, for an application to be truly performance portable, it has to respec
 
 ## Restrictions with respect to correctness
 If an algorithm violats any of the restrictions in this section, the resulting program is considered to be incorrect in the sense of performance portable programming.
-This means, it can not be ported trivially (without modification to the algorithm) to another accelerator.
+This means, it cannot be ported trivially (without modification to the algorithm) to another accelerator.
 Nevertheless, a specific algorithm might still work and produce correct results on a specific accelerator.
 
 
@@ -22,6 +22,8 @@ The introduced bugs can be very subtle and hard to track down.
 Examples are execution order dependence or timing problems resulting in incorrect results for large runs on many accelerators at the same time.
 
 ### Asynchronizity
+
+**TL:DR In portable programming you have to synchronize explicitly**
 
 Most current accelerators work asynchronously. That means, that it is not guaranteed that the call that dispatches work to an accelerator will only return after the accelerator is finished.
 
@@ -59,6 +61,8 @@ The same applies to inter-thread synchronization. There is no guarantee on threa
 
 ### Forward progress guarantee
 
+**TL:DR In portable programming you cannot rely on threads making progress individually**
+
 On architectures that use multiple threads that execute in lock-step, all threads that are controlled by a single control unit execute the same instruction.
 These groups of threads are often called warps, workgroups, wave or similar.
 
@@ -79,18 +83,20 @@ while (not lock_address(address)) {
 }
 ```
 This code tries to acquire a lock for a certain address.
-When the lock can not be acquired, the thread waits for an duration that grows exponentially with the number of failed tries.
+When the lock cannot be acquired, the thread waits for an duration that grows exponentially with the number of failed tries.
 
 For simplicity (but without restricting generality), lets say all threads in a group want to lock the same address.
 With forward progress guarantee, the thread that succeeds in acquiring the lock continues the instructions and releases the lock.
 This allows another tread in the group to acquire the lock and also succeed.
 
 But on an architecture without forward progress guarantee, all threads in the group need to finish the `while` loop before any of them can continue with the work.
-This essentially leads to a deadlock as the thread that acquired the lock can not progress, while the rest of the group can not exit the `while` loop as the lock can not be acquired.
+This essentially leads to a deadlock as the thread that acquired the lock cannot progress, while the rest of the group cannot exit the `while` loop as the lock cannot be acquired.
 
 Thus in the context of performance portability, it is mandatory to have all threads of a group enter and exit the while loop together.
 
 ### Allocation of Memory
+
+**TL:DR In portable programming you cannot allocate memory from within an accelerator kernel**
 
 In general, not all processors in a heterogeneous computing system can allocate dynamic memory inside a kernel.
 
@@ -152,6 +158,8 @@ The compiler may reuse the storage occupied by `local_array` after its last use.
 
 ### Dynamic Polymorphism
 
+**TL:DR In portable programming dynamic polymorphism must not be used on the accelerator**
+
 Polymorphism describes multiple types supporting the same interface. In most languages there is two variations of this, dynamic and static polymorphism.
 Dynamic in that context means, it is decided at runtime what a call to an interface does while static means it is predetermined at program translation time.
 
@@ -165,7 +173,7 @@ One of the main reason for why most of the software design patterns that see wid
 
 Dynamic polymorphism is often closely linked to inheritance. It allows to refer to an object of the derived type from a pointer or reference of the base type.
 The interface that is defined as overwritable by the base class can or must be overwritten by the derived type.
-Nevertheless, dynamic polymorhphism is not supported by most toolchains and vendors and thus is **not considered portable**.
+Nevertheless, dynamic polymorhphism is not supported by some toolchains and vendors and thus is **not considered portable**.
 But in order to understand dynamic polymorphism is problematic on many accelerators, we need to look at what happens under the hood:
 
 Lets keep it simple and say we have only a `Base` and a `Derived` class and only one interface `print`.
@@ -225,6 +233,8 @@ Nevertheless, support for this is varying greatly between toolchains and vendors
 Furthermore, this just shifts the problem: Unless there are individual vtables and vpointers for every architecture, dynamic polymorphism is limited to the architecture the vtable was created for during translation.
 
 ### Memory Accessibility
+
+**TL:DR In portable programming memory can be inaccessible to a processor and thus memory allocation and movement should be expressed explicitly**
 
 In heterogeneous programming, processors often have dedicated random-access memory (RAM).
 Although features such as [HMM](https://www.kernel.org/doc/html/v5.1/vm/hmm.html) can allow certain GPUs to access CPU memory, that behavior is not guaranteed across architectures.
@@ -311,6 +321,9 @@ It also makes it possible to specify whether a `copy` operation always transfers
 This can help maintain consistent behavior across architectures with shared and non-shared memory.
 
 ### Reference semantics
+
+**TL:DR In portable programming refernce-like types must be used to store results of kernels**
+
 A type has reference-like semantics when copying it does not copy the data it refers to. A pointer is a simple example: copying the pointer copies its address, not the object it points to. The pointer itself is still passed by value.
 
 To understand how **reference-like arguments can be used to return results from kernels**, it helps to consider how kernels are commonly launched.
@@ -365,6 +378,8 @@ An implementation of this is used in e.g. [`Kokkos::View`](https://kokkos.org/ko
 
 ### Parallel execution order is not guaranteed
 
+**TL:DR In portable programming kernels are potentially parallel and no guarantee on the order is given**
+
 In performance-portable parallel code, you generally cannot assume that work items will execute in a particular order. Multiple work items may also execute concurrently.
 This is familiar from multithreaded CPU programming: enforcing an order can require synchronization and limit parallelism.
 
@@ -394,12 +409,14 @@ Although, some accelerators can guarantee order of execution, software that stri
 ## Restrictions with respect to performance
 If an algorithm violats any of the restrictions in this section, the resulting program is still correct, but the impact on performance can be detrimental.
 This can go so far as in the algorithm taking longer on an accelerator than on a single thread executing a serial algorithm.
-In the context of performance portability that means the algorighm can not be ported trivially (without modification to the algorithm) to another accelerator and give reasonable performance.
+In the context of performance portability that means the algorighm cannot be ported trivially (without modification to the algorithm) to another accelerator and give reasonable performance.
 
 Although, it might sound like violating restrictions in this sections is ok, this should be done deliberately and informed by performance measurements.
 Also future hardware and toolchains might require revisiting algorighms that violate these restrictions.
 
 ### Conditionals
+
+**TL:DR In portable programming conditional statements can severely impact performance**
 
 Conditionals include control statements such as `if` statements and conditional expressions such as the ternary operator. Both let a program choose between alternatives. The difference is mostly syntactic: an if statement controls which statements execute, while a conditional expression selects a value. Either form may result in branching in the generated code.
 
@@ -432,6 +449,10 @@ As branch divergence can introduce problems with respect to forward progress gua
 
 ### Atomic operations
 
-### Layouts and iteration order in multidimensional loops
+**TL:DR In portable programming atomic operations should be avoided if possible. Contention is the main driver of deteriorating performance**
+
+### Layouts and loop order in multidimensional loops
+
+**TL:DR In portable programming you should try to use the best loop order and memory layout for the accelerator**
 
 [^1]: Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides, Design Patterns: Elements of Reusable Object-Oriented Software. Addison-Wesley Professional, 1994
