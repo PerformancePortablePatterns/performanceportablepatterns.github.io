@@ -322,7 +322,7 @@ This can help maintain consistent behavior across architectures with shared and 
 
 ### Reference semantics
 
-**TL:DR In portable programming refernce-like types must be used to store results of kernels**
+**TL:DR In portable programming reference-like types must be used to store results of kernels**
 
 A type has reference-like semantics when copying it does not copy the data it refers to. A pointer is a simple example: copying the pointer copies its address, not the object it points to. The pointer itself is still passed by value.
 
