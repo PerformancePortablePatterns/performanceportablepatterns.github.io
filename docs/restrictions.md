@@ -10,7 +10,18 @@ The most common set of restrictions are listed in this section.
 Nevertheless, not all restrictions are in place in all hardware.
 Therefore, for an application to be truly performance portable, it has to respect the superset of the restrictions all targeted heterogeneous hardware imposes.
 
-## Asynchronizity
+## Restrictions with respect to correctness
+If an algorithm violats any of the restrictions in this section, the resulting program is considered to be incorrect in the sense of performance portable programming.
+This means, it can not be ported trivially (without modification to the algorithm) to another accelerator.
+Nevertheless, a specific algorithm might still work and produce correct results on a specific accelerator.
+
+
+Many of the problems only surface once the algorithm runs on another accelerator. Here it potentially produces incorrect results.
+Nevertheless, this still does not guarantee the algorithm fails when run on another accelerator, as violating a restriction does not mean the program will throw an error.
+The introduced bugs can be very subtle and hard to track down.
+Examples are execution order dependence or timing problems resulting in incorrect results for large runs on many accelerators at the same time.
+
+### Asynchronizity
 
 Most current accelerators work asynchronously. That means, that it is not guaranteed that the call that dispatches work to an accelerator will only return after the accelerator is finished.
 
@@ -46,7 +57,7 @@ Nevertheless, your program is still semantically incorrect and you must synchron
 The same applies to inter-thread synchronization. There is no guarantee on threads executing instructions in a kernel in lock-step and thus synchronization requirements must be explicitly specified by the programmer via barriers.
 
 
-## Forward progress guarantee
+### Forward progress guarantee
 
 On architectures that use multiple threads that execute in lock-step, all threads that are controlled by a single control unit execute the same instruction.
 These groups of threads are often called warps, workgroups, wave or similar.
@@ -79,7 +90,7 @@ This essentially leads to a deadlock as the thread that acquired the lock can no
 
 Thus in the context of performance portability, it is mandatory to have all threads of a group enter and exit the while loop together.
 
-## Allocation of Memory
+### Allocation of Memory
 
 In general, not all processors in a heterogeneous computing system can allocate dynamic memory inside a kernel.
 
@@ -139,7 +150,7 @@ void kernel()
 
 The compiler may reuse the storage occupied by `local_array` after its last use. This is an optimization, however, and whether it happens depends on the compiler, the selected optimization settings, and the code.
 
-## Dynamic Polymorphism
+### Dynamic Polymorphism
 
 Polymorphism describes multiple types supporting the same interface. In most languages there is two variations of this, dynamic and static polymorphism.
 Dynamic in that context means, it is decided at runtime what a call to an interface does while static means it is predetermined at program translation time.
@@ -212,38 +223,7 @@ Some accelerator toolchains allow to create vtable and vpointers that are usable
 Nevertheless, support for this is varying greatly between toolchains and vendors and thus not considered portable.
 Furthermore, this just shifts the problem: Unless there are individual vtables and vpointers for every architecture, dynamic polymorphism is limited to the architecture the table was created for during translation.
 
-## Conditionals
-
-Conditionals include control statements such as `if` statements and conditional expressions such as the ternary operator. Both let a program choose between alternatives. The difference is mostly syntactic: an if statement controls which statements execute, while a conditional expression selects a value. Either form may result in branching in the generated code.
-
-Conditionals are used throughout software to determine what it does in response to values, inputs, signals, and other data. Their performance depends in part on the processor and on how the work is distributed across its execution units.
-
-On CPUs, branches are commonly handled with mechanisms such as branch prediction and speculative execution. Many accelerators, however, execute groups of threads in a SIMT style: threads in a group execute the same instruction on different data. When threads in a group take different branches, the accelerator may need to execute each path separately, with only the threads taking that path active. This is called branch divergence.
-
-Consider a simple example with an `if-else` condition:
-```cpp
-void kernel(unsigned index)
-{
-    if (index > 10)
-        // compute formula A
-    else
-        // compute formula B
-}
-```
-Suppose an accelerator executes this code with a group of 32 threads, where each thread has an unique $index \in \{0,1,2,...,31\}$. Threads with an index greater than 10 take one path; the rest take the other.
-The group may execute both paths sequentially, with only some threads inactive during each path. The exact behavior depends on the accelerator and compiler.
-
-Branch divergence can reduce performance on hardware that executes threads in groups, especially when the paths do substantial work that differs.
-Nevertheless, it does not make the code nonportable and avoiding divergence is not always faster.
-Refactoring a conditional can, for example, increase the number of memory accesses or make accesses less coalesced. Depending on the kernel’s balance of computation and memory traffic, that cost may outweigh any benefit from reducing divergence.
-
-Measure performance on the target architectures before refactoring. The best choice depends on the workload, compiler, and hardware.
-Unfortunately this implies that finding a portable solution with good performance across a wide range of accelerators and compilers is a challenging task.
-
-Furthermore, on architectures without forward progress guarantee, conditionals that need synchronization between the branches can result in deadlocks.
-As branch divergence can introduce problems with respect to forward progress guarantee, conditionals are considered as restricted in the context of this website (instead of a mere performance issue).
-
-## Memory Accessibility
+### Memory Accessibility
 
 In heterogeneous programming, processors often have dedicated random-access memory (RAM).
 Although features such as [HMM](https://www.kernel.org/doc/html/v5.1/vm/hmm.html) can allow certain GPUs to access CPU memory, that behavior is not guaranteed across architectures.
@@ -329,7 +309,7 @@ In this version, it is clear when data is moved between memory spaces.
 It also makes it possible to specify whether a `copy` operation always transfers the data or transfers it only when needed.
 This can help maintain consistent behavior across architectures with shared and non-shared memory.
 
-## Reference semantics
+### Reference semantics
 A type has reference-like semantics when copying it does not copy the data it refers to. A pointer is a simple example: copying the pointer copies its address, not the object it points to. The pointer itself is still passed by value.
 
 To understand how reference-like arguments can be used to return results from kernels, it helps to consider how kernels are commonly launched.
@@ -382,7 +362,7 @@ This restricts the design of software to not rely on features like RAII for outp
 If reference counting of allocations (like in `std::shared_ptr`) is required, it needs to be disabled when such an object is passed as a kernel argument.
 An implementation of this is used in e.g. [`Kokkos::View`](https://kokkos.org/kokkos-core-wiki/API/core/view/view.html)
 
-## Parallel execution order is not guaranteed
+### Parallel execution order is not guaranteed
 
 In performance-portable parallel code, you generally cannot assume that work items will execute in a particular order. Multiple work items may also execute concurrently.
 This is familiar from multithreaded CPU programming: enforcing an order can require synchronization and limit parallelism.
@@ -409,5 +389,48 @@ On accelerators that execute the loop in arbitrary sequence in parallel (e.g. vi
 
 As many other important parallel execution patterns like `reduce` and `scan` are implemented via parallel `for` constructs, this requirement applies to many areas of parallel code.
 Although, some accelerators can guarantee order of execution, software that strives to be performance portable must avoid relying on execution order in its algorithms.
+
+## Restrictions with respect to performance
+If an algorithm violats any of the restrictions in this section, the resulting program is still correct, but the impact on performance can be detrimental.
+This can go so far as in the algorithm takeing longer on an accelerator than on a single thread executing a serial algorithm.
+In the context of performance portability that means the algorighm can not be ported trivially (without modification to the algorithm) to another accelerator and give reasonable performance.
+
+Although, it might sound like violating restrictions in this sections is ok, this should be done deliberately and informed by performance measurements.
+Also future hardware and toolchains might require revisiting algorighms that violate these restrictions.
+
+### Conditionals
+
+Conditionals include control statements such as `if` statements and conditional expressions such as the ternary operator. Both let a program choose between alternatives. The difference is mostly syntactic: an if statement controls which statements execute, while a conditional expression selects a value. Either form may result in branching in the generated code.
+
+Conditionals are used throughout software to determine what it does in response to values, inputs, signals, and other data. Their performance depends in part on the processor and on how the work is distributed across its execution units.
+
+On CPUs, branches are commonly handled with mechanisms such as branch prediction and speculative execution. Many accelerators, however, execute groups of threads in a SIMT style: threads in a group execute the same instruction on different data. When threads in a group take different branches, the accelerator may need to execute each path separately, with only the threads taking that path active. This is called branch divergence.
+
+Consider a simple example with an `if-else` condition:
+```cpp
+void kernel(unsigned index)
+{
+    if (index > 10)
+        // compute formula A
+    else
+        // compute formula B
+}
+```
+Suppose an accelerator executes this code with a group of 32 threads, where each thread has an unique $index \in \{0,1,2,...,31\}$. Threads with an index greater than 10 take one path; the rest take the other.
+The group may execute both paths sequentially, with only some threads inactive during each path. The exact behavior depends on the accelerator and compiler.
+
+Branch divergence can reduce performance on hardware that executes threads in groups, especially when the paths do substantial work that differs.
+Nevertheless, it does not make the code nonportable and avoiding divergence is not always faster.
+Refactoring a conditional can, for example, increase the number of memory accesses or make accesses less coalesced. Depending on the kernel’s balance of computation and memory traffic, that cost may outweigh any benefit from reducing divergence.
+
+Measure performance on the target architectures before refactoring. The best choice depends on the workload, compiler, and hardware.
+Unfortunately this implies that finding a portable solution with good performance across a wide range of accelerators and compilers is a challenging task.
+
+Furthermore, on architectures without forward progress guarantee, conditionals that need synchronization between the branches can result in deadlocks.
+As branch divergence can introduce problems with respect to forward progress guarantee, conditionals are considered as restricted in the context of this website (instead of a mere performance issue).
+
+### Atomic operations
+
+### Layouts and iteration order in multidimensional loops
 
 [^1]: Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides, Design Patterns: Elements of Reusable Object-Oriented Software. Addison-Wesley Professional, 1994
