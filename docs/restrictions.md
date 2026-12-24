@@ -320,7 +320,59 @@ In this version, it is clear when data is moved between memory spaces.
 It also makes it possible to specify whether a `copy` operation always transfers the data or transfers it only when needed.
 This can help maintain consistent behavior across architectures with shared and non-shared memory.
 
-### Reference semantics
+### Copying arguments of kernels
+
+**TL:DR Types used as arguments must be trivially copyable and be treated as `const`**
+
+When arguments are passed to a kernel, they are either passed by reference or passed by value.
+If they are a trivial reference-like types (like pointers), they can simply be copied.
+
+Nevertheless, the toolchain might need to copy the arguments into a special memory section on the accelerator to make the arguments available for the kernel.
+This introduces some important restrictions.
+The first is, that arguments are only guaranteed to be copied once per kernel launch. Therefore, individual threads in the kernel will not have individual copies of the arguments but all share one instance of the arguments.
+Thus these arguments are counted as being `const` or immuatble. Nevertheless, if they have reference-like semantics this still allows to modify the memory such a type points to (for details see [here](#reference-semantics-and-object-destruction) )
+
+The second restriction is with respect to how the arguments are copied.
+Types that are [trivially copyable](https://en.cppreference.com/cpp/named_req/TriviallyCopyable) like for example the basic datatypes `int`, `double`, etc. and reference-like types can simply be copied by copying the underpinning representation in memory.
+But types that are not trivially copyable can create problems.
+
+To illustrate this lets look at an example.
+Most vendors and toolchains call the copy constructor of kernel arguments on the host and then `memcopy` the result to the accelerator.
+If that operation is not allowed for the type in question, using it as a kernel argument results in undefined behavior.
+Consider this simple example of a string-like type:
+```c++
+struct myString{
+
+    myString(std::string input)
+    {
+        // copy input to small_string_buffer
+        data = &small_string_buffer[0];
+    }
+
+    myString(myString const & other)
+    {
+        // copy other.small_string_buffer to small_string_buffer
+        data = &small_string_buffer[0];
+    }
+
+    char* get()
+    {
+        return data;
+    }
+
+    char* data = nullptr;
+    char small_string_buffer[50];
+};
+```
+
+Even tough creating a copy on the host via the copy constructor results in a valid object, moving the object to the accelerator via `memcopy` leaves the `data` pointer unchanged.
+This means, it can point to the host process' stack memory and dereferencing it on the accelerator can result in a crash.
+
+For portability it is imperative to restrict arguments to types that can safely be transferred to the accelerator.
+This results in kernel arguments being required to be trivially copyable in performance portable programming.
+
+
+### Reference semantics and object destruction
 
 **TL:DR In portable programming reference-like types must be used to store results of kernels**
 
