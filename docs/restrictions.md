@@ -58,6 +58,51 @@ Nevertheless, your program is still semantically incorrect and you must synchron
 
 The same applies to inter-thread synchronization. There is no guarantee on threads executing instructions in a kernel in lock-step and thus synchronization requirements must be explicitly specified by the programmer via barriers.
 
+### Instructions are architecture specific
+
+**TL:DR Running on specific hardware requires compatible instructions**
+
+When code gets translated from a high level programming language into machine code, the resulting instructions are specifically targetting an architecture.
+The architecture defines which instructions the accelerator can execute (this includes control and conmpute instructions). This is called the instructionset.
+Therefore, only functions that are translated to the instrucionset of an accelerator can be executed on it.
+They can be translated ahead of time (like in most compilation languages), or just in time like in interpreters or compilation from an intermediate representation.
+
+This is completely orthogonal from access to memory and the reason for why libraries that are translated to a certain instructionset cannot be used with an accelerator of an incompatible instructionset.
+Consider the following example:
+```c++
+void kernel(std::vector<int>& v,int index)
+{
+    v.data()[index] = index;
+}
+
+int main()
+{
+    cont int N=100;
+    std::vector<int> v(N);
+
+    launch_kernel_on_accelerator(v,N);
+}
+```
+
+Even on a system where every memory is accessible by all accelerators, this should be avoided.
+Using `v.data()` can only work if it is compatible or available for the instructionset of the accelerator.
+
+Therefore, it is imperative to only use functions in kernels that are guaranteed to be available for the targetted instrucionset.
+In this specific case (of shared memory), this can be achieved by hoisting the `v.data()` call outside of the kernel:
+```c++
+void kernel(int * v,int index)
+{
+    v[index] = index;
+}
+
+int main()
+{
+    cont int N=100;
+    std::vector<int> v(N);
+
+    launch_kernel_on_accelerator(v.data(),N);
+}
+```
 
 ### Forward progress guarantee
 
