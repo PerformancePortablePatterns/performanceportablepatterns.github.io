@@ -104,7 +104,7 @@ int main()
 }
 ```
 
-Furthermore, relying on specific instructions directly (using them direcly in the source code) creates portability problems if these instructions are not available in all instructionsets of all targeted accelerators.
+Furthermore, relying on specific instructions directly (using them directly in the source code) creates portability problems if these instructions are not available in all instructionsets of all targeted accelerators.
 Luckily, this is mainly a problem of very specialized instructions like math functions or instructions that fuse multiple operations.
 Many portability libraries provide portable implementations or abstractions of the most commonly used ones.
 
