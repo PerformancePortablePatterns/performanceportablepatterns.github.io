@@ -98,10 +98,10 @@ Thus in the context of performance portability, it is mandatory to have all thre
 
 **TL:DR In portable programming you cannot rely on topology nor resources available per thread**
 
-Different architecures of parallel accelerators have different topologies. This refers to potential grouping of the treads.
+Different architectures of parallel accelerators have different topologies. This refers to potential grouping of the treads.
 A prominent example is Cuda's grid of blocks of threads.
 
-It is easy to see, that relying on a topology of threads can hurt portability as other accelerators might have topologies that are unable to map to the toplogy a particular code relies on.
+It is easy to see, that relying on a topology of threads can hurt portability as other accelerators might have topologies that are unable to map to the topology a particular code relies on.
 Furthermore, code relying on a specific amount and type of resources being available per thread is not portable.
 Although, many accelerators can mmimmic missing resources by falling back to other, similar capability (e.g. if no cache shared between threads is available, heap memory can be used as a fallback.), this should not be relied on.
 In some cases this results in performance penalties when switching accelerators, but it can also result in strict incapability with some architectures.
