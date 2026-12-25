@@ -62,7 +62,7 @@ The same applies to inter-thread synchronization. There is no guarantee on threa
 
 **TL:DR Running on specific hardware requires compatible instructions**
 
-When code gets translated from a high level programming language into machine code, the resulting instructions are specifically targetting an architecture.
+When code gets translated from a high level programming language into machine code, the resulting instructions are specifically targeting an architecture.
 The architecture defines which instructions the accelerator can execute (this includes control and conmpute instructions). This is called the instructionset.
 Therefore, only functions that are translated to the instrucionset of an accelerator can be executed on it.
 They can be translated ahead of time (like in most compilation languages), or just in time like in interpreters or compilation from an intermediate representation.
@@ -87,7 +87,7 @@ int main()
 Even on a system where every memory is accessible by all accelerators, this should be avoided.
 Using `v.data()` can only work if it is compatible or available for the instructionset of the accelerator.
 
-Therefore, it is imperative to only use functions in kernels that are guaranteed to be available for the targetted instrucionset.
+Therefore, it is imperative to only use functions in kernels that are guaranteed to be available for the targeted instrucionset.
 In this specific case (of shared memory), this can be achieved by hoisting the `v.data()` call outside of the kernel:
 ```c++
 void kernel(int * v,int index)
@@ -104,8 +104,8 @@ int main()
 }
 ```
 
-Furthermore, relying on specific instrucions directly (using them direcly in the source code) creates portability problems if these instrucions are not available in all instrucionsets of all targetted accelerators.
-Luckily, this is mainly a problem of very specialized instrucions like math functions or instrucions that fuse multiple operations.
+Furthermore, relying on specific instructions directly (using them direcly in the source code) creates portability problems if these instructions are not available in all instructionsets of all targeted accelerators.
+Luckily, this is mainly a problem of very specialized instructions like math functions or instructions that fuse multiple operations.
 Many portability libraries provide portable implementations or abstractions of the most commonly used ones.
 
 ### Forward progress guarantee
