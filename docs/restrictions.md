@@ -569,7 +569,7 @@ As unsequenced access can result in race conditions, atomic operations can be us
 
 Nevertheless, the sequencing that atomic operations introduce comes at a cost.
 Generally, this cost of atomic operations becomes more severe with higher contention (more threads wanting to access the same address).
-Furthermore, as architectures have differnt threadcounts and instructions for executing atomic operations, the performance can differ significantly.
+Furthermore, as architectures have different threadcounts and instructions for executing atomic operations, the performance can differ significantly.
 
 In severe cases atomic operations can degrade performance to the point where using an accelerator is slower than a single thread on a contemporary CPU.
 Therefore, it is imperative to measure performance of such kernels and compare to algorithms that reduce or even avoid atomics.
