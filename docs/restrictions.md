@@ -104,6 +104,10 @@ int main()
 }
 ```
 
+Furthermore, relying on specific instrucions directly (using them direcly in the source code) creates portability problems if these instrucions are not available in all instrucionsets of all targetted accelerators.
+Luckily, this is mainly a problem of very specialized instrucions like math functions or instrucions that fuse multiple operations.
+Many portability libraries provide portable implementations or abstractions of the most commonly used ones.
+
 ### Forward progress guarantee
 
 **TL:DR In portable programming you cannot rely on threads making progress individually**
