@@ -564,6 +564,16 @@ As branch divergence can introduce problems with respect to forward progress gua
 
 **TL:DR In portable programming atomic operations should be avoided if possible. Contention is the main driver of deteriorating performance**
 
+Atomic operations are used to create a sequence when multiple threads want to read from or write to a memory address.
+As unsequenced access can result in race conditions, atomic operations can be used to prevent undefined behavior.
+
+Nevertheless, the sequencing that atomic operations introduce comes at a cost.
+Generally, this cost of atomic operations becomes more severe with higher contention (more threads wanting to access the same address).
+Furthermore, as architectures have different threadcounts and instructions for executing atomic operations, the performance can differ significantly.
+
+In severe cases atomic operations can degrade performance to the point where using an accelerator is slower than a single thread on a contemporary CPU.
+Therefore, it is imperative to measure performance of such kernels and compare to algorithms that reduce or even avoid atomics.
+
 ### Layouts and loop order in multidimensional loops
 
 **TL:DR In portable programming you should try to use the best loop order and memory layout for the accelerator**
