@@ -136,7 +136,7 @@ When the lock cannot be acquired, the thread waits for an duration that grows ex
 
 For simplicity (but without restricting generality), lets say all threads in a group want to lock the same address.
 With forward progress guarantee, the thread that succeeds in acquiring the lock continues the instructions and releases the lock.
-This allows another tread in the group to acquire the lock and also succeed.
+This allows another thread in the group to acquire the lock and also succeed.
 
 But on an architecture without forward progress guarantee, all threads in the group need to finish the `while` loop before any of them can continue with the work.
 This essentially leads to a deadlock as the thread that acquired the lock cannot progress, while the rest of the group cannot exit the `while` loop as the lock cannot be acquired.
