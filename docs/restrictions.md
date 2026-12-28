@@ -579,8 +579,49 @@ Therefore, it is imperative to measure performance of such kernels and compare t
 Furthermore, some atomic operations can introduce synchronizations or locks, depending on memory order and scope of the atomic operation.
 Therefore, they can introduce correctness issues as outlined in the [forward progress guarantee](#forward-progress-guarantee) section.
 
-### Layouts and loop order in multidimensional loops
+### Layouts and iteration mapping
 
-**TL:DR In portable programming you should try to use the best loop order and memory layout for the accelerator**
+**TL:DR In portable programming `layout` and `iteration mapping` should be matched with workload and accelerator for good performance**
+
+Accelerators can have different memory and thread topologies.
+Therefore, most accelerators favor a specific pattern of memory access for consecutive threads.
+
+Consider the following example:
+```c++
+const int N = 10;
+const int M = 100;
+int* data = new int [N*M];
+
+// initialize data
+
+int result = 0;
+for(int i=0;i<N;++i)
+    for(int j=0;j<M;++j)
+{
+    result += data[i*M+j];
+}
+
+delete[] data;
+```
+
+Think of data as a two dimensional object like a matrix. The nested loop sums all elements of this matrix.
+It is helpful to introduce two concepts here. `Layout` refers to the mapping of the 2D index pair `(i,j)` to a 1D memory address. In this case it is given by the formula `i*M+j`.
+The second is `iteration mapping` which maps threads to 2D index pairs `(i,j)`.
+
+When defining an `iteration mapping`, we define the map that maps threads to index pairs `(i,j)` of the nested loop.
+In a serial program, the `iteration mapping` maps all index pairs to one thread.
+
+If we are using multiple threads, we have flexibility in specifying which threads get which index pairs.
+E.g. using `parallel for` for the outer loop might map consecutive `i` to consecutive threads and be beneficial on some architectures.
+But on others using `parallel_for` for the inner loop, mapping consecutive `j` to consecutive threads, might be better.
+Therefore, we want to treat the whole nested loop as one, multidimensional parallel construct and have an `iteration mapping` and `layout` that is beneficial for the supplied workload on the target accelerator.
+The workload is important here, a thread might not have enough of the work to be efficient, and thus a different `iteration mapping` and `layout` combination might give better performance.
+
+Essentially, `layout` and `iteration mapping` in multidimensional loops must be matched with the workload and the accelerator for good performance.
+Therefore, multidimensional data and loop abstractions should be designed such that they allow changing the `iteration mapping` and `layout` without rewriting the code in order to be portable.
+Most performance portability libraries provide corresponding abstractions.
+
+Using a different `iteration mapping` and `Layout` than the one favoured by the accelerator does still produce correct code.
+Nevertheless, performance can suffer greatly and thus this mismatch should be avoided.
 
 [^1]: Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides, Design Patterns: Elements of Reusable Object-Oriented Software. Addison-Wesley Professional, 1994
