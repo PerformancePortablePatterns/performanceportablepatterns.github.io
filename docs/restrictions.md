@@ -137,7 +137,7 @@ When the lock cannot be acquired, the thread waits for an duration that grows ex
 
 For simplicity, lets say all threads in a group want to lock the same address.
 With `parallel forward progress` guarantee, the thread that succeeds in acquiring the lock eventually continues the instructions and releases the lock.
-This allows another tread in the group to acquire the lock and also succeed.
+This allows another thread in the group to acquire the lock and also succeed.
 
 But on an architecture that execute like SIMD in lockstep, the thread that acquired the lock is waiting for reconvergence of the instructions while the other threads are waiting for the lock.
 This essentially leads to a deadlock as the thread that acquired the lock cannot make progress, while the rest of the group cannot exit the `while` loop as the lock cannot be acquired.
