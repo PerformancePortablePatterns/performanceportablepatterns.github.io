@@ -110,38 +110,40 @@ Many portability libraries provide portable implementations or abstractions of t
 
 ### Forward progress guarantee
 
-**TL:DR In portable programming you cannot rely on threads making progress individually**
+**TL:DR Portable code cannot assume that one work item will keep making progress while other work items in its execution group are waiting**
 
-On architectures that use multiple threads that execute in lock-step, all threads that are controlled by a single control unit execute the same instruction.
-These groups of threads are often called warps, workgroups, wave or similar.
+In parallel programming the notion of forward progress guarantee exists.
+It captures when an executing agent (e.g. a thread) can continue work, and has a [complex definition](https://eel.is/c++draft/intro.progress).
+What forward progress guarantee a programming model gives varies and many accelerators even have hardware restrictions that make some guarantees so costly they are unfeasible.
+While some architectures give guarantees similar to C++'s `parallel forward progress` or even `concurrent forward progress`, others execute instructions like SIMD instructions in lockstep.
+Therefore, using algorithms that require higher guarantees than executing SIMD instructions in lockstep should be avoided for portability.
 
-This raises a question about what happens when some of the threads are stuck waiting for something while others can progress with the next instructions.
-Forward progress guarantee in this context means, that it is guaranteed that the treads that can continue with the next instructions will do so (if there are any left), while the ones that have to wait continue to wait.
-To illustrate the impact of forward progress guarantee, consider the following example:
+To illustrate the impact consider the following example:
 
 ``` c++ linenums="1"
-while (not lock_address(address)) {
+while (not lock_address(address))
+{
   // Exponential backoff
-  for (int tick = 0; tick < delay; ++tick) {
-    sleep(pow(10,tick));
-    }
-
-  // do work with lock
-
-  release_lock(address);
+  for (int tick = 0; tick < delay; ++tick)
+    backoff(tick);
 }
+
+// do work with lock
+
+release_lock(address);
 ```
 This code tries to acquire a lock for a certain address.
 When the lock cannot be acquired, the thread waits for an duration that grows exponentially with the number of failed tries.
 
-For simplicity (but without restricting generality), lets say all threads in a group want to lock the same address.
-With forward progress guarantee, the thread that succeeds in acquiring the lock continues the instructions and releases the lock.
+For simplicity, lets say all threads in a group want to lock the same address.
+With `parallel forward progress` guarantee, the thread that succeeds in acquiring the lock eventually continues the instructions and releases the lock.
 This allows another tread in the group to acquire the lock and also succeed.
 
-But on an architecture without forward progress guarantee, all threads in the group need to finish the `while` loop before any of them can continue with the work.
-This essentially leads to a deadlock as the thread that acquired the lock cannot progress, while the rest of the group cannot exit the `while` loop as the lock cannot be acquired.
+But on an architecture that execute like SIMD in lockstep, the thread that acquired the lock is waiting for reconvergence of the instructions while the other threads are waiting for the lock.
+This essentially leads to a deadlock as the thread that acquired the lock cannot make progress, while the rest of the group cannot exit the `while` loop as the lock cannot be acquired.
 
-Thus in the context of performance portability, it is mandatory to have all threads of a group enter and exit the while loop together.
+Therefore, the programmer should be mindful when introducing any inter-thread synchronization or atomic operations.
+Independent work with disjoint memory accesses avoids many synchronization and progress dependencies.
 
 ### Thread topology and resources
 
@@ -573,6 +575,9 @@ Furthermore, as architectures have different threadcounts and instructions for e
 
 In severe cases atomic operations can degrade performance to the point where using an accelerator is slower than a single thread on a contemporary CPU.
 Therefore, it is imperative to measure performance of such kernels and compare to algorithms that reduce or even avoid atomics.
+
+Furthermore, some atomic operations can introduce synchronizations or locks, depending on memory order and scope of the atomic operation.
+Therefore, they can introduce correctness issues as outlined in the [forward progress guarantee](#forward-progress-guarantee) section.
 
 ### Layouts and loop order in multidimensional loops
 
